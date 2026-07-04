@@ -21,6 +21,23 @@ export interface PsmItem {
   isOpen?: boolean; // UI状態制御用
   /** 子要素のリスト (グループの場合のみ存在) */
   children?: PsmItem[];
-  /** ランダムモード (Dynamic Prompts {A|B} 形式で出力) */
   isRandom?: boolean;
+  isExclusive?: boolean;
 }
+
+export interface PsmProfileState {
+  id: number;
+  enabled: boolean;
+  weight: number;
+}
+
+export interface PsmProfile {
+  name: string;
+  states: PsmProfileState[];
+}
+
+
+/**
+ * 重複プロンプトのチェック設定モード
+ */
+export type DuplicateCheckMode = "none" | "warn" | "error";

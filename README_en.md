@@ -2,14 +2,17 @@
 
 A custom node for ComfyUI to structurally manage prompts. 
 Organize prompts and negative prompts in a tree structure (groups), allowing for intuitive reordering via drag-and-drop and toggling enable/disable status.
-This project is a port of the [SD WebUI Prompt Struct Manager](https://github.com/nego2048/sd-webui-prompt-struct-manager) for ComfyUI.
+This project is a port of the [SD WebUI Prompt Struct Manager](https://github.com/anego/sd-webui-prompt-struct-manager) for ComfyUI.
 
 ## Key Features
 
 *   **Structured Management**: Manage prompts in a hierarchical structure of groups (folders) and items (tags).
 *   **Intuitive Operation**: Reorder and move items via drag-and-drop.
 *   **Toggle Enable/Disable**: Switch items or groups ON/OFF with a single click (or Spacebar).
-*   **Weight Adjustment**: Adjust prompt weights using sliders.
+*   **Weight Adjustment**: Adjust prompt weights using sliders, with option to show/hide sliders in settings.
+*   **Profiles**: Save snapshots of active states and prompt weights to instantly restore them from a dropdown menu.
+*   **Duplicate Detection**: Highlight identical active prompts to avoid redundancy, with customizable alert levels (warning, error, etc.) in settings.
+*   **Exclusive Group Selection (Single Mode)**: Enforce single active selection inside specific groups, supporting "Randomize Group" options (turning borders purple when active).
 *   **Direct Apply**: Transfer constructed prompts to the ComfyUI node with one click.
 *   **Integrated Encoding**: Includes CLIP encoding inputs/outputs, acting as an all-in-one text encoder node.
 *   **File Management**: Save, load, duplicate, and rename prompt configurations as YAML files.

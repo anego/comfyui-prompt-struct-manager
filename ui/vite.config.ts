@@ -16,7 +16,7 @@ export default defineConfig({
     __BUILD_TIMESTAMP__: JSON.stringify(new Date().toLocaleString()),
   },
   build: {
-    outDir: "dist",
+    outDir: "../web/dist",
     emptyOutDir: true,
     assetsInlineLimit: 1048576, // 1MB - Force inline fonts to avoid path issues
     lib: {

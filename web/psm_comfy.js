@@ -46,12 +46,21 @@ app.registerExtension({
                 const node = this;
                 
                 // Add a button widget to open PSM
-                this.addWidget("button", "Prompt Struct Manager (PSM)", "open", () => {
+                const widget = this.addWidget("button", "Prompt Struct Manager (PSM)", "open", () => {
                     activePsmNode = node;
                     window.dispatchEvent(new CustomEvent('psm-toggle'));
                 }, {
                     serialize: false // don't save the button state
                 });
+
+                // Move the button to the top (index 0) so it appears above positive prompt textarea
+                if (this.widgets) {
+                    const idx = this.widgets.indexOf(widget);
+                    if (idx > -1) {
+                        this.widgets.splice(idx, 1);
+                        this.widgets.unshift(widget);
+                    }
+                }
             };
         }
     }

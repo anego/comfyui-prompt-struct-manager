@@ -8,7 +8,14 @@ export const en = {
   applyAndClose: "Apply & Close (Ctrl+Shift+Enter)",
   saveDir: "Save Directory Path",
   save: "Save",
+  loading: "Loading...",
+  saving: "Saving...",
   confirmFileDelete: "Are you sure you want to delete the file?",
+  profiles: "Profiles",
+  saveProfile: "Save Profile",
+  newProfileName: "Profile Name",
+  deleteProfile: "Delete Profile",
+  confirmProfileDelete: "Are you sure you want to delete this profile?",
   
   // Context Menu
   newPromptBelow: "New Prompt (Below)",
@@ -34,6 +41,12 @@ export const en = {
   clickToRecord: "Click to record",
   recording: "Press keys...",
   clear: "Clear",
+  duplicateCheckMode: "Duplicate Prompt Check",
+  checkNone: "No Check",
+  checkWarn: "Show Warning",
+  checkError: "Stop with Error",
+  showWeightSlider: "Show Weight Slider",
+
 
   // PsmTreePane.vue
   addPrompt: "Add Prompt",
@@ -43,6 +56,8 @@ export const en = {
   randomModeOn: "Random Mode: ON (Select one)",
   randomModeOff: "Random Mode: OFF (Concat all)",
   randomReflection: "Randomize Group",
+  exclusiveReflection: "Exclusive Selection (Single)",
+
   enableAll: "Enable All in Group",
   disableAll: "Disable All in Group",
   openAndDrop: "Open / Drop",
@@ -56,6 +71,10 @@ export const en = {
   cancel: "Cancel",
   cancelEsc: "Cancel (Esc)",
   executeEnter: "Execute (Enter)",
+  duplicateWarnTitle: "Duplicate Prompt Warning",
+  duplicateWarnMessage: "Duplicate prompts found.\nApply anyway?",
+  duplicateErrorTitle: "Duplicate Prompt Error",
+  duplicateErrorMessage: "Cannot apply due to duplicate prompts.\nPlease fix duplicates first.",
   
   // File Dialogs
   createNewFile: "Create New File",
