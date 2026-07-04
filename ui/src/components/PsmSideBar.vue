@@ -11,11 +11,13 @@ import {
   setUiScale,
   setLang,
   toggleSidebar,
-
   setToggleShortcut,
   pickDirectory,
   saveConfig,
   listFiles,
+  clearDuplicateHighlight,
+  setDuplicateCheckMode,
+  saveSettingsLocal,
 } from "../store";
 import { useI18n } from "../composables/useI18n";
 
@@ -28,24 +30,7 @@ const emit = defineEmits<{
 
 const isRecording = ref(false);
 
-const localSearchQuery = ref(state.searchQuery);
-let debounceTimer: number | null = null;
-
 import { watch } from "vue";
-
-watch(localSearchQuery, (newVal) => {
-  if (debounceTimer) clearTimeout(debounceTimer);
-  debounceTimer = window.setTimeout(() => {
-    state.searchQuery = newVal;
-  }, 300);
-});
-
-// Update local if global changes externally (e.g. clear button elsewhere if any, or reset)
-watch(() => state.searchQuery, (newVal) => {
-  if (newVal !== localSearchQuery.value) {
-    localSearchQuery.value = newVal;
-  }
-});
 
 const handleRecordKey = (e: KeyboardEvent) => {
   e.preventDefault();
@@ -93,7 +78,7 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="bg-grey-darken-4 border-e flex-shrink-0 d-flex flex-column sidebar-transition"
+    class="bg-grey-darken-4 border-e flex-shrink-0 d-flex flex-column psm-sidebar"
     :style="{ width: state.isSidebarOpen ? '250px' : '36px' }"
     data-testid="controls-bar"
   >
@@ -112,9 +97,9 @@ onUnmounted(() => {
 
     <!-- Main Content -->
     <div
-      class="pa-2 d-flex flex-column flex-grow-1 sidebar-content"
+      class="pa-2 d-flex flex-column flex-grow-1 psm-sidebar__content"
       style="min-width: 250px;"
-      :class="{ 'content-hidden': !state.isSidebarOpen }"
+      :class="{ 'psm-sidebar__content--hidden': !state.isSidebarOpen }"
     >
       <div class="flex-grow-0">
         <div class="text-caption text-grey mb-1">{{ t('fileOperations') }}</div>
@@ -179,20 +164,33 @@ onUnmounted(() => {
 
         <v-divider class="mb-4"></v-divider>
 
-        <div class="text-caption text-grey mb-1">{{ t('searchFilter') }}</div>
-        <v-text-field
-          v-model="localSearchQuery"
-          density="compact"
-          variant="outlined"
-          :placeholder="t('searchPlaceholder')"
-          prepend-inner-icon="mdi-magnify"
-          clearable
-          hide-details
-          data-testid="search-input"
-          class="mb-4"
-        ></v-text-field>
+
         
 
+
+        <div class="text-caption text-grey mb-1">{{ t('duplicateCheckMode') }}</div>
+        <v-radio-group
+          :model-value="state.duplicateCheckMode"
+          density="compact"
+          color="primary"
+          hide-details
+          class="mb-4"
+          @update:model-value="(val) => val && setDuplicateCheckMode(val as 'none' | 'warn' | 'error')"
+        >
+          <v-radio :label="t('checkNone')" value="none"></v-radio>
+          <v-radio :label="t('checkWarn')" value="warn"></v-radio>
+          <v-radio :label="t('checkError')" value="error"></v-radio>
+        </v-radio-group>
+
+        <v-switch
+          v-model="state.showWeightSlider"
+          color="primary"
+          density="compact"
+          hide-details
+          :label="t('showWeightSlider')"
+          @update:modelValue="saveSettingsLocal"
+          class="mb-4"
+        ></v-switch>
 
         <div class="text-caption text-grey mb-1">{{ t('uiScale') }}</div>
         <v-btn-toggle
@@ -277,21 +275,21 @@ onUnmounted(() => {
   </div>
 </template>
 
-<style scoped>
-.sidebar-transition {
+<style scoped lang="scss">
+.psm-sidebar {
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
-}
 
-.sidebar-content {
-  transition: opacity 0.2s;
-  opacity: 1;
-}
+  &__content {
+    transition: opacity 0.2s;
+    opacity: 1;
 
-.content-hidden {
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-  transition: opacity 0.2s, visibility 0s 0.2s; /* delay visibility hide */
+    &--hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 0.2s, visibility 0s 0.2s; /* delay visibility hide */
+    }
+  }
 }
 </style>

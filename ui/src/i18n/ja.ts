@@ -8,7 +8,14 @@ export const ja = {
   applyAndClose: "反映＆閉じる (Ctrl+Shift+Enter)",
   saveDir: "保存先フォルダパス",
   save: "保存",
+  loading: "読み込み中...",
+  saving: "保存中...",
   confirmFileDelete: "本当にファイルを削除しますか？",
+  profiles: "プロファイル",
+  saveProfile: "プロファイル保存",
+  newProfileName: "プロファイル名",
+  deleteProfile: "プロファイル削除",
+  confirmProfileDelete: "本当にこのプロファイルを削除しますか？",
   
   // Context Menu
   newPromptBelow: "新規プロンプト (下)",
@@ -35,6 +42,12 @@ export const ja = {
   recording: "キーを入力...",
   clear: "クリア",
   reset: "リセット",
+  duplicateCheckMode: "重複プロンプトのチェック",
+  checkNone: "チェックしない",
+  checkWarn: "警告を表示する",
+  checkError: "エラーで反映を停止する",
+  showWeightSlider: "ウェイト調整スライダーを表示",
+
 
   // PsmTreePane.vue
   addPrompt: "プロンプト追加",
@@ -44,6 +57,8 @@ export const ja = {
   randomModeOn: "ランダムモード: ON (生成時に1つ選択)",
   randomModeOff: "ランダムモード: OFF (全て連結)",
   randomReflection: "グループ内ランダム反映",
+  exclusiveReflection: "グループ内排他選択 (択一)",
+
   enableAll: "グループ内すべて有効化",
   disableAll: "グループ内すべて無効化",
   openAndDrop: "開く / ドロップ",
@@ -57,6 +72,10 @@ export const ja = {
   cancel: "キャンセル",
   cancelEsc: "キャンセル (Esc)",
   executeEnter: "実行 (Enter)",
+  duplicateWarnTitle: "重複プロンプトの警告",
+  duplicateWarnMessage: "有効なプロンプトに重複が見つかりました。\nこのまま反映しますか？",
+  duplicateErrorTitle: "重複プロンプトエラー",
+  duplicateErrorMessage: "有効なプロンプトに重複があるため反映できません。\n重複箇所を確認してください。",
   
   // File Dialogs
   createNewFile: "新規ファイル作成",

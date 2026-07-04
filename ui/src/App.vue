@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted, provide } from "vue";
+import { ref, watch, onMounted, onUnmounted, provide, computed } from "vue";
 import {
   state,
   loadPrompts,
@@ -16,6 +16,11 @@ import {
   duplicateItem,
   startDeleteConfirm,
   findParentAndItem,
+  detectDuplicates,
+  clearDuplicateHighlight,
+  saveProfile,
+  applyProfile,
+  deleteProfile,
 } from "./store";
 import { PsmItem } from "./types";
 import PsmEditModal from "./components/PsmEditModal.vue";
@@ -26,6 +31,7 @@ import PsmFileDialogs from "./components/PsmFileDialogs.vue";
 import PsmContextMenu from "./components/PsmContextMenu.vue";
 import PsmGroupMap from "./components/PsmGroupMap.vue";
 import PsmGenerateConfirmDialog from "./components/PsmGenerateConfirmDialog.vue";
+import PsmDuplicateConfirmDialog from "./components/PsmDuplicateConfirmDialog.vue";
 import PsmSetupWizard from "./components/PsmSetupWizard.vue";
 import { useI18n } from "./composables/useI18n";
 
@@ -33,9 +39,50 @@ const { t } = useI18n();
 
 const buildTimestamp = __BUILD_TIMESTAMP__;
 
+
 // ダイアログの表示状態管理
-const dialogs = ref({ new: false, copy: false, rename: false, import: false, generate: false });
-const menuState = ref({ visible: false, x: 0, y: 0, items: [] as any[] });
+const dialogs = ref({
+  new: false,
+  copy: false,
+  rename: false,
+  import: false,
+  generate: false,
+  profileNew: false,
+  profileDelete: false,
+});
+const newProfileNameInput = ref("");
+
+const openSaveProfileDialog = () => {
+  newProfileNameInput.value = state.selectedProfileName || "";
+  dialogs.value.profileNew = true;
+};
+
+const handleSaveProfile = async () => {
+  if (!newProfileNameInput.value.trim()) return;
+  await saveProfile(newProfileNameInput.value.trim());
+  dialogs.value.profileNew = false;
+  newProfileNameInput.value = "";
+};
+
+const handleProfileSelect = async (name: string) => {
+  console.debug(`[PSM] ユーザーによってプロファイル「${name}」が選択されたため、ツリー状態の適用を開始します。`);
+  if (name) {
+    await applyProfile(name);
+  }
+};
+
+const openDeleteProfileDialog = () => {
+  if (!state.selectedProfileName) return;
+  dialogs.value.profileDelete = true;
+};
+
+const handleDeleteProfile = async () => {
+  if (!state.selectedProfileName) return;
+  await deleteProfile(state.selectedProfileName);
+  dialogs.value.profileDelete = false;
+};
+const duplicateDialog = ref({ show: false, mode: "warn" as "warn" | "error" });
+const menuState = ref({ visible: false, x: 0, y: 0, items: [] as unknown[] });
 
 // 右クリックメニューの状態
 const contextMenu = ref({
@@ -70,7 +117,7 @@ const openContextMenu = (e: MouseEvent, item: PsmItem, parent: PsmItem[]) => {
 provide("psm-context-menu", openContextMenu);
 
 /**
- * 現在のプロンプト構成をComfyUIノードに反映する
+ * 現在のプロンプト構成をWebUI (Automatic1111/Forge) のテキストエリアに反映する
  * 生成ボタンは押さない。
  */
 const handleApply = () => {
@@ -83,6 +130,35 @@ const handleApply = () => {
 };
 
 /**
+ * 反映処理の前に重複チェックを行うラッパー
+ */
+const handleApplyWithCheck = () => {
+  if (state.duplicateCheckMode === "none") {
+    clearDuplicateHighlight();
+    handleApply();
+    state.isVisible = false;
+    return;
+  }
+
+  const duplicates = detectDuplicates();
+  if (duplicates.size > 0) {
+    state.duplicateTexts = duplicates;
+    state.duplicateHighlightLevel = state.duplicateCheckMode;
+    duplicateDialog.value.mode = state.duplicateCheckMode;
+    duplicateDialog.value.show = true;
+  } else {
+    clearDuplicateHighlight();
+    handleApply();
+    state.isVisible = false;
+  }
+};
+
+const forceApplyAndClose = () => {
+  handleApply();
+  state.isVisible = false;
+};
+
+/**
  * 生成確認ダイアログを表示する
  */
 const handleGenerateFlow = () => {
@@ -90,7 +166,7 @@ const handleGenerateFlow = () => {
 };
 
 /**
- * プロンプトを反映し、ComfyUIのキューを実行する
+ * プロンプトを反映し、WebUIの「Generate」ボタンをクリックする
  * 実行後はパネルを閉じる
  */
 const executeGenerate = async () => {
@@ -133,7 +209,7 @@ const handleKeyboardContextMenu = async () => {
   
   // DOM要素を取得してメニューを表示位置を決定
   // IDが付与されていないためクラス名で検索
-  const focusedEl = document.querySelector("#psm_app_root_container .focused");
+  const focusedEl = document.querySelector("#psm_app_root_container .psm-node--focused");
   
   if (focusedEl) {
     const rect = focusedEl.getBoundingClientRect();
@@ -158,6 +234,7 @@ const { handleGlobalKeydown: handleNavKeydown } = useKeyboardNav({
   onContextMenu: handleKeyboardContextMenu
 });
 
+
 onMounted(async () => {
   window.addEventListener("keydown", handleGlobalKeydown, true);
   await loadConfig();
@@ -177,9 +254,9 @@ watch(
   }
 );
 
-onUnmounted(() =>
-  window.removeEventListener("keydown", handleGlobalKeydown, true),
-);
+onUnmounted(() => {
+  window.removeEventListener("keydown", handleGlobalKeydown, true);
+});
 
 const matchShortcut = (e: KeyboardEvent, shortcut: string) => {
   if (!shortcut) return false;
@@ -215,6 +292,21 @@ const matchShortcut = (e: KeyboardEvent, shortcut: string) => {
 };
 
 const handleGlobalKeydown = (e: KeyboardEvent) => {
+  // 入力欄（input, textarea, contenteditable）での入力を邪魔しないためのガード
+  const target = e.target as HTMLElement | null;
+  const isInput = target && (
+    target.tagName === "INPUT" || 
+    target.tagName === "TEXTAREA" || 
+    target.isContentEditable
+  );
+
+  // 入力中の場合、修飾キー（Ctrl, Alt, Meta）を伴わない単体キー（例: "M"）によるショートカットはスルーする
+  // ※ただし、Escape や Enter は入力欄でも有効に動作させたいため、これらは除く
+  const hasModifier = e.ctrlKey || e.altKey || e.metaKey;
+  if (isInput && !hasModifier && e.key !== "Escape" && e.key !== "Enter") {
+    return;
+  }
+
   // Configurable Toggle Shortcut
   if (state.toggleShortcut && matchShortcut(e, state.toggleShortcut)) {
     e.preventDefault();
@@ -230,10 +322,8 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
     e.stopPropagation();
     e.stopImmediatePropagation();
     
-    // 反映
-    handleApply();
-    // 閉じる
-    state.isVisible = false;
+    // アプライ＆チェック
+    handleApplyWithCheck();
     return;
   }
 
@@ -278,6 +368,11 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
       dialogs.value.generate = false;
       return;
     }
+    if (duplicateDialog.value.show) {
+      duplicateDialog.value.show = false;
+      // errorモードでエスケープした場合は何もしない、warnモードの場合はcancel扱いなので同様に閉じるだけ
+      return;
+    }
 
     // プロンプト編集モーダルが開いている場合もメインパネルを閉じない
     if (state.isEditing) return;
@@ -295,9 +390,10 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   <div
     v-show="state.isVisible"
     id="psm_app_root_container"
+    class="psm-app-root"
     @click="menuState.visible = false"
   >
-    <v-app theme="dark" class="psm-vuetify-app">
+    <v-app theme="dark" class="psm-app-root__vuetify psm-scrollbar">
       <v-card class="d-flex flex-column h-100 w-100 rounded-0" elevation="0">
         <v-toolbar density="compact" color="surface" elevation="4">
           <v-toolbar-title class="text-subtitle-1 font-weight-bold text-orange">
@@ -306,6 +402,44 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
                ({{ buildTimestamp }})
             </span>
           </v-toolbar-title>
+          <!-- プロファイル選択・保存・削除 UI -->
+          <div v-if="state.selectedFile" class="d-flex align-center ga-2 ml-4 mr-2" style="width: 280px;">
+            <v-select
+              v-model="state.selectedProfileName"
+              :items="state.profiles.map(p => p.name)"
+              :label="t('profiles')"
+              density="compact"
+              hide-details
+              variant="outlined"
+              :menu-props="{ zIndex: 20000010 }"
+              @update:modelValue="handleProfileSelect"
+              class="flex-grow-1"
+              style="max-width: 180px;"
+              attach
+            ></v-select>
+            <v-btn
+              icon
+              size="x-small"
+              @click.stop="openSaveProfileDialog"
+              :title="t('saveProfile')"
+              color="primary"
+              data-testid="save-profile-btn"
+            >
+              <v-icon size="small">mdi-content-save</v-icon>
+            </v-btn>
+            <v-btn
+              icon
+              size="x-small"
+              :disabled="!state.selectedProfileName"
+              @click.stop="openDeleteProfileDialog"
+              :title="t('deleteProfile')"
+              color="error"
+              data-testid="delete-profile-btn"
+            >
+              <v-icon size="small">mdi-delete</v-icon>
+            </v-btn>
+          </div>
+
           <v-spacer></v-spacer>
           <div class="d-flex align-center ga-2 mr-2">
             <v-btn
@@ -340,7 +474,7 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
             variant="elevated"
             size="small"
             class="ml-2"
-            @click.stop="() => { handleApply(); state.isVisible = false; }"
+            @click.stop="handleApplyWithCheck"
             :title="t('applyAndClose')"
           >
             <v-icon start size="small">mdi-check-all</v-icon>
@@ -398,62 +532,111 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
         v-model:renameDialog="dialogs.rename"
         v-model:importDialog="dialogs.import"
       />
+
+      <!-- プロファイル新規保存ダイアログ -->
+      <v-dialog v-model="dialogs.profileNew" max-width="400" attach>
+        <v-card>
+          <v-card-title class="text-h6 pb-2">
+            💾 {{ t('saveProfile') }}
+          </v-card-title>
+          <v-card-text>
+            <v-text-field
+              v-model="newProfileNameInput"
+              :label="t('newProfileName')"
+              variant="outlined"
+              density="compact"
+              autofocus
+              @keydown.enter="handleSaveProfile"
+            ></v-text-field>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="dialogs.profileNew = false" data-testid="profile-save-cancel-btn">
+              {{ t('cancel') }}
+            </v-btn>
+            <v-btn color="primary" variant="elevated" @click="handleSaveProfile" :disabled="!newProfileNameInput.trim()" data-testid="profile-save-confirm-btn">
+              {{ t('save') }}
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- プロファイル削除確認ダイアログ -->
+      <v-dialog v-model="dialogs.profileDelete" max-width="400" attach>
+        <v-card>
+          <v-card-title class="text-h6 pb-2">
+            ⚠️ {{ t('deleteProfile') }}
+          </v-card-title>
+          <v-card-text>
+            {{ t('confirmProfileDelete') }}
+            <div class="mt-2 text-subtitle-1 font-weight-bold text-orange">
+              "{{ state.selectedProfileName }}"
+            </div>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="dialogs.profileDelete = false" data-testid="profile-delete-cancel-btn">
+              {{ t('cancel') }}
+            </v-btn>
+            <v-btn color="error" variant="elevated" @click="handleDeleteProfile" data-testid="profile-delete-confirm-btn">
+              {{ t('delete') }}
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+      
+      <PsmDuplicateConfirmDialog
+        v-model="duplicateDialog.show"
+        :mode="duplicateDialog.mode"
+        @confirm="forceApplyAndClose"
+        @cancel="() => {}"
+      />
       
       <PsmGenerateConfirmDialog
         v-model="dialogs.generate"
         @confirm="executeGenerate"
       />
+      
+      <!-- 操作不可のローディングオーバーレイ -->
+      <v-overlay
+        v-model="state.isLoading"
+        class="align-center justify-center psm-loading-overlay"
+        persistent
+        scrim="black"
+        :opacity="0.6"
+        z-index="30000000"
+        attach
+        data-testid="loading-overlay"
+      >
+        <div class="text-center d-flex flex-column align-center ga-3">
+          <v-progress-circular
+            color="orange"
+            indeterminate
+            size="64"
+            width="6"
+          ></v-progress-circular>
+          <div class="text-white text-subtitle-1 font-weight-bold" v-if="state.loadingText">
+            {{ t(state.loadingText) }}
+          </div>
+        </div>
+      </v-overlay>
     </v-app>
   </div>
 </template>
 
-<style>
-  .v-overlay-container,
-  .psm-vuetify-app .v-overlay-container {
-    z-index: 20000 !important;
-  }
-</style>
+<style scoped lang="scss">
+@use "./styles/variables" as *;
 
-<style scoped>
-#psm_app_root_container {
+.psm-app-root {
   position: fixed;
   inset: 0;
-  z-index: 10000;
-  background: rgba(0, 0, 0, 0.7);
-}
-.psm-vuetify-app {
-  background: transparent !important;
-  width: 100%;
-  height: 100%;
-}
+  z-index: $z-index-app;
+  background: $color-overlay;
 
-/* Global DnD Styles */
-.sortable-ghost {
-  opacity: 0.4;
-  background-color: #2196f333 !important; /* Blue tint */
-  border: 1px dashed #2196f3;
+  &__vuetify.v-application {
+    background: transparent;
+    width: 100%;
+    height: 100%;
+  }
 }
-.sortable-drag {
-  cursor: grabbing;
-}
-/* Ensure empty drop zones have height */
-.vuedraggable-empty-state {
-  border-radius: 4px;
-  border: 1px dashed #ffffff40;
-}
-
-/* Global Scrollbar Styling */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-::-webkit-scrollbar-track {
-  background: #1e1e1e; 
-}
-::-webkit-scrollbar-thumb {
-  background: #555; 
-  border-radius: 5px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #777; 
-}</style>
+</style>
